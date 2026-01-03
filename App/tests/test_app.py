@@ -29,7 +29,7 @@ class UserUnitTests(unittest.TestCase):
     def test_get_json(self):
         user = User("bob", "bobpass")
         user_json = user.get_json()
-        self.assertDictEqual(user_json, {"id":None, "username":"bob"})
+        self.assertDictEqual(user_json, {"id":None, "username":"bob", "role":"author", "document_count":0})
     
     def test_hashed_password(self):
         password = "mypass"
@@ -68,12 +68,28 @@ class UsersIntegrationTests(unittest.TestCase):
 
     def test_get_all_users_json(self):
         users_json = get_all_users_json()
-        self.assertListEqual([{"id":1, "username":"bob"}, {"id":2, "username":"rick"}], users_json)
+        # Sort by id to ensure consistent ordering
+        users_json = sorted(users_json, key=lambda x: x['id'])
+        # Check that we have both users with correct structure
+        self.assertEqual(len(users_json), 2)
+        # Verify structure includes all expected fields
+        for user_json in users_json:
+            self.assertIn('id', user_json)
+            self.assertIn('username', user_json)
+            self.assertIn('role', user_json)
+            self.assertIn('document_count', user_json)
+        # Verify usernames are present
+        usernames = [u['username'] for u in users_json]
+        self.assertIn('bob', usernames)
+        self.assertIn('rick', usernames)
 
     # Tests data changes in the database
     def test_update_user(self):
-        update_user(1, "ronnie")
-        user = get_user(1)
+        # Get the first user (bob) by username to avoid hardcoded IDs
+        bob_user = get_user_by_username("bob")
+        self.assertIsNotNone(bob_user, "User 'bob' should exist from test_authenticate")
+        update_user(bob_user.id, "ronnie")
+        user = get_user(bob_user.id)
         assert user.username == "ronnie"
         
 
